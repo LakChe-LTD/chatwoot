@@ -21,7 +21,8 @@ on:
 
 concurrency:
   group: deploy-lakchelink-${{ github.event_name == 'workflow_dispatch' && inputs.target_environment || 'staging' }}
-  cancel-in-progress: true
+  # Never cancel a run halfway through a database migration.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -46,14 +47,41 @@ jobs:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER || 'root' }}
       VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
-      VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
       GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
-      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
       DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/lakchelink' }}
+      # Outside DEPLOY_PATH on purpose: step 9 deletes anything there that is not in git.
+      BACKUP_PATH: /opt/lakchelink-backups
       COMPOSE_FILE: ${{ secrets.COMPOSE_FILE || 'docker-compose.production.yaml' }}
       HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL || 'http://127.0.0.1:3000/api' }}
 
     steps:
+      # First, so a missing or wrong key fails in seconds and not after a 20-minute build.
+      - name: 0. Set up SSH and test VPS connection
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::Secret VPS_SSH_KEY is not set in the $DEPLOY_ENV environment"
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          cat > ~/.ssh/config <<EOF
+          Host vps
+            HostName $VPS_HOST
+            User $VPS_USER
+            Port $VPS_PORT
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking accept-new
+            ServerAliveInterval 30
+            ServerAliveCountMax 10
+          EOF
+          chmod 600 ~/.ssh/config
+          ssh vps "echo 'VPS connection successful'"
+
       - name: 1. Checkout source code
         uses: actions/checkout@v4
         with:
@@ -103,37 +131,13 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: 6. Install deployment tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y rsync sshpass
-
-      - name: 7. Test VPS connection
-        run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "echo 'VPS connection successful'"
-
       - name: 8. Create deployment directory
         run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "mkdir -p '$DEPLOY_PATH'"
+          ssh vps "mkdir -p '$DEPLOY_PATH'"
 
       - name: 9. Sync deployment files to VPS
         run: |
-          sshpass -p "$VPS_PASSWORD" rsync -az --delete \
-            -e "ssh -p $VPS_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ServerAliveCountMax=10" \
+          rsync -az --delete \
             --exclude '.git' \
             --exclude '.github' \
             --exclude 'node_modules' \
@@ -141,107 +145,62 @@ jobs:
             --exclude 'tmp' \
             --exclude 'storage' \
             --exclude '.env' \
-            ./ "${VPS_USER}@${VPS_HOST}:${DEPLOY_PATH}/"
+            ./ "vps:${DEPLOY_PATH}/"
 
       - name: 10. Log in to GHCR on VPS
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
         run: |
-          GHCR_TOKEN_B64="$(printf '%s' "$GHCR_TOKEN" | base64 | tr -d '\n')"
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "printf '%s' '$GHCR_TOKEN_B64' | base64 -d | docker login ghcr.io -u '$GHCR_USERNAME' --password-stdin"
+          printf '%s' "$GHCR_TOKEN" | ssh vps "docker login ghcr.io -u '$GHCR_USERNAME' --password-stdin"
 
       - name: 11. Validate Docker Compose configuration
         run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' config --quiet"
+          ssh vps "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' config --quiet"
 
       - name: 12. Start data services
         run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "cd '$DEPLOY_PATH' && docker compose -f '$COMPOSE_FILE' up -d postgres redis adminer"
+          ssh vps "cd '$DEPLOY_PATH' && docker compose -f '$COMPOSE_FILE' up -d --wait postgres redis"
 
       - name: 13. Pull new application image
         run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' pull rails sidekiq"
+          ssh vps "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' pull rails sidekiq"
+
+      # Written to .partial first so an interrupted dump never looks like a good backup. Keeps the last 7.
+      - name: 13b. Back up database
+        run: |
+          ssh vps "DEPLOY_PATH='$DEPLOY_PATH' COMPOSE_FILE='$COMPOSE_FILE' BACKUP_PATH='$BACKUP_PATH' bash -s" <<'EOF'
+          set -euo pipefail
+          umask 077
+          mkdir -p "$BACKUP_PATH"
+          cd "$DEPLOY_PATH"
+          file="$BACKUP_PATH/$(date -u +%Y%m%dT%H%M%SZ).dump"
+          docker compose -f "$COMPOSE_FILE" exec -T postgres \
+            sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' < /dev/null > "$file.partial"
+          test -s "$file.partial"
+          mv "$file.partial" "$file"
+          ls -lh "$file"
+          ls -1t "$BACKUP_PATH"/*.dump | tail -n +8 | xargs -r rm --
+          EOF
 
       - name: 14. Prepare database
         run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' run --rm rails bundle exec rails db:chatwoot_prepare"
+          ssh vps "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' run --rm rails bundle exec rails db:chatwoot_prepare"
 
       - name: 15. Start new application containers
         run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' up -d --no-deps --remove-orphans rails sidekiq"
+          ssh vps "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' up -d --no-deps --remove-orphans rails sidekiq"
 
       - name: 16. Reapply LakcheLink branding config
         run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' exec -T rails bundle exec rails runner scripts/apply_lakchelink_branding.rb"
+          ssh vps "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' exec -T rails bundle exec rails runner scripts/apply_lakchelink_branding.rb"
 
       - name: 17. Show container status
         run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' ps"
+          ssh vps "cd '$DEPLOY_PATH' && export CHATWOOT_IMAGE='$IMAGE_TAG' && docker compose -f '$COMPOSE_FILE' ps"
 
       - name: 18. Check application health
         run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "DEPLOY_PATH='$DEPLOY_PATH' COMPOSE_FILE='$COMPOSE_FILE' HEALTHCHECK_URL='$HEALTHCHECK_URL' IMAGE_TAG='$IMAGE_TAG' bash -s" <<'EOF'
+          ssh vps "DEPLOY_PATH='$DEPLOY_PATH' COMPOSE_FILE='$COMPOSE_FILE' HEALTHCHECK_URL='$HEALTHCHECK_URL' IMAGE_TAG='$IMAGE_TAG' bash -s" <<'EOF'
           set -e
 
           for attempt in $(seq 1 20); do
@@ -264,13 +223,6 @@ jobs:
       - name: 19. Clean unused Docker images
         if: success()
         run: |
-          sshpass -p "$VPS_PASSWORD" ssh \
-            -p "$VPS_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=10 \
-            "${VPS_USER}@${VPS_HOST}" \
-            "docker image prune -f"
+          ssh vps "docker image prune -f"
 
 
