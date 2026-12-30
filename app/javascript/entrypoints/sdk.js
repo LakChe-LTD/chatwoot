@@ -47,7 +47,8 @@ const runSDK = ({ baseUrl, websiteToken }) => {
     restoreWidgetInDOM(event.newDocument.body)
   );
 
-  const chatwootSettings = window.chatwootSettings || {};
+  const chatwootSettings =
+    window.lakchelinkSettings || window.chatwootSettings || {};
   let locale = chatwootSettings.locale;
   let baseDomain = chatwootSettings.baseDomain;
 
@@ -206,6 +207,8 @@ const runSDK = ({ baseUrl, websiteToken }) => {
     },
   };
 
+  window.$lakchelink = window.$chatwoot;
+
   IFrameHelper.createFrame({
     baseUrl,
     websiteToken,
@@ -215,3 +218,5 @@ const runSDK = ({ baseUrl, websiteToken }) => {
 window.chatwootSDK = {
   run: runSDK,
 };
+// The names our customers see. The Chatwoot ones stay for snippets already on websites.
+window.lakchelinkSDK = window.chatwootSDK;
