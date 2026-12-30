@@ -64,6 +64,22 @@ RSpec.describe 'WhatsApp calls API', type: :request do
     expect(response).to have_http_status(:not_found)
   end
 
+  it 'hides calls from an agent who was removed from the inbox' do
+    incoming_call
+    answered = Lakchelink::Call.start!(conversation: conversation, sender: agent, provider_call_id: 'wacid.old', direction: :outgoing,
+                                       accepted_by_agent: agent)
+    list = lambda do |params|
+      get "/api/v1/accounts/#{account.id}/calls", params: params, headers: agent.create_new_auth_token
+      response.parsed_body['payload'].pluck('call_id')
+    end
+    expect(list.call({})).to eq([answered.provider_call_id])
+    expect(list.call({ status: 'ringing' })).to eq(['wacid.in'])
+
+    inbox.inbox_members.find_by(user: agent).destroy!
+    expect(list.call({})).to be_empty
+    expect(list.call({ status: 'ringing' })).to be_empty
+  end
+
   it 'stops ringing for an agent who dismissed the call' do
     post_as(agent, "#{incoming_call.id}/dismiss")
     expect(incoming_call.message.reload.content_attributes['data'])

@@ -21,9 +21,10 @@ class Api::V1::Accounts::Lakchelink::CallsController < Api::V1::Accounts::BaseCo
   end
 
   # The dashboard asks for ringing calls to restore its cards, so those are the ones ringing for this user.
-  # Otherwise administrators see every call and agents see their own.
+  # Otherwise administrators see every call and agents see their own, as long as they still have access to the conversation.
   def visible_calls
-    calls = ::Lakchelink::Call.where(account_id: Current.account.id)
+    conversations = Conversations::PermissionFilterService.new(Current.account.conversations, Current.user, Current.account).perform
+    calls = ::Lakchelink::Call.where(account_id: Current.account.id, conversation_id: conversations.select(:id))
     return calls.ringing_for(Current.user) if params[:status] == 'ringing'
     return calls if Current.account_user&.administrator?
 
