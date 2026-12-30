@@ -1,5 +1,5 @@
 <script setup>
-import { ref, nextTick, onMounted } from 'vue';
+import { ref, nextTick, computed, onMounted } from 'vue';
 import { required, email } from '@vuelidate/validators';
 import { useVuelidate } from '@vuelidate/core';
 import { useI18n } from 'vue-i18n';
@@ -10,6 +10,7 @@ import FormInput from '../../components/Form/Input.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 
 const props = defineProps({
+  ssoAccountId: { type: String, default: '' },
   authError: {
     type: String,
     default: '',
@@ -17,6 +18,10 @@ const props = defineProps({
   target: {
     type: String,
     default: 'web',
+  },
+  redirectUrl: {
+    type: String,
+    default: '',
   },
 });
 
@@ -55,6 +60,18 @@ const v$ = useVuelidate(validations, { credentials });
 const csrfToken = ref('');
 const brandLogo = '/brand-assets/logo.png?v=20260717-1';
 const brandLogoDark = '/brand-assets/logo_dark.png?v=20260717-1';
+const loginRoute = computed(() => {
+  const route = { name: 'login' };
+  return props.redirectUrl || props.ssoAccountId
+    ? {
+        ...route,
+        query: {
+          redirect_url: props.redirectUrl,
+          ...(props.ssoAccountId ? { sso_account_id: props.ssoAccountId } : {}),
+        },
+      }
+    : route;
+});
 
 onMounted(async () => {
   csrfToken.value =
@@ -110,6 +127,19 @@ onMounted(async () => {
           :value="csrfToken"
         />
         <input type="hidden" class="h-0" name="target" :value="target" />
+        <input
+          v-if="redirectUrl"
+          type="hidden"
+          class="h-0"
+          name="redirect_url"
+          :value="redirectUrl"
+        />
+        <input
+          v-if="ssoAccountId"
+          type="hidden"
+          name="sso_account_id"
+          :value="ssoAccountId"
+        />
         <NextButton
           lg
           type="submit"
@@ -122,7 +152,7 @@ onMounted(async () => {
       </form>
     </section>
     <p class="mt-6 text-sm text-center text-n-slate-11">
-      <router-link to="/app/login" class="text-link text-n-brand">
+      <router-link :to="loginRoute" class="text-link text-n-brand">
         {{ t('LOGIN.SAML.BACK_TO_LOGIN') }}
       </router-link>
     </p>

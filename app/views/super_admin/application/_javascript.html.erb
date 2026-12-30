@@ -11,6 +11,9 @@ by providing a `content_for(:javascript)` block.
   <%= javascript_include_tag js_path %>
 <% end %>
 
+<%= javascript_include_tag 'rails-ujs' %>
+<%= javascript_include_tag 'belongsToSearchField' %>
+
 <%= yield :javascript %>
 
 <% if Rails.env.test? %>
@@ -41,12 +44,11 @@ window.chatwootSettings = {
 
 window.addEventListener('chatwoot:ready', function() {
   <% if current_super_admin.present? %>
-    window.$chatwoot.setUser('<%= ChatwootHub.installation_identifier %>', {
-      identifier_hash: '<%= ChatwootHub.support_config[:support_identifier_hash] %>',
-      email: '<%= current_super_admin.email %>',
-      name: '<%= current_super_admin.name %>'
-    });
+  window.$chatwoot.setUser('<%= ChatwootHub.installation_identifier %>', {
+    identifier_hash: '<%= ChatwootHub.support_config[:support_identifier_hash] %>',
+    email: '<%= current_super_admin.email %>',
+    name: '<%= current_super_admin.name %>'
+  });
   <% end %>
 })
-
 </script>
