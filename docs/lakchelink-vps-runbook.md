@@ -142,35 +142,26 @@ Current checks:
 
 ## Browser Database Admin
 
-Adminer is the simplest browser-based DB viewer for this setup.
-
-Live access path after DNS propagation:
-
-- URL: `https://db.lakchelink.com`
-- Backend: `127.0.0.1:8081` on the VPS
-- Auth: nginx basic auth
-- Username: `lakchedb`
-- Password: `LakcheAdminer2026!`
-
-The older `/adminer/` path on `support.lakchelink.com` has been removed.
-The subdomain config is staged on the VPS and will become live after DNS exists and certbot is run.
-
-If you need to recreate it manually on the VPS:
+Adminer is off by default and must not be published on the internet. Start it only when needed:
 
 ```bash
 cd /opt/lakchelink
-docker compose -f docker-compose.production.yaml up -d adminer
+docker compose -f docker-compose.production.yaml --profile admin up -d adminer
 ```
 
-Nginx config for the subdomain layout:
-
-- [`deployment/nginx_adminer.conf`](../deployment/nginx_adminer.conf)
-
-After DNS exists for `db.lakchelink.com`, enable the site and issue certbot:
+Then open an SSH tunnel from your Mac and browse to `http://127.0.0.1:8081`:
 
 ```bash
-sudo certbot --nginx -d db.lakchelink.com
+ssh -N -L 8081:127.0.0.1:8081 root@<vps-host>
 ```
+
+Stop it when done:
+
+```bash
+docker compose -f docker-compose.production.yaml --profile admin stop adminer
+```
+
+Never write passwords in this file: the repository is public.
 
 ## Run Commands Summary
 
