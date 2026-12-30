@@ -36,6 +36,11 @@ class UserSession < ApplicationRecord
 
   validates :client_id, presence: true, uniqueness: { scope: :user_id }
 
+  # Older apps report themselves as "Chatwoot Mobile".
+  def browser_name
+    super&.sub('Chatwoot', 'LakcheLink')
+  end
+
   def current?(active_client_id)
     client_id == active_client_id
   end

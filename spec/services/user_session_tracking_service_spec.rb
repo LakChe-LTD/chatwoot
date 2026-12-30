@@ -59,7 +59,7 @@ RSpec.describe UserSessionTrackingService do
           service.create_or_update!
 
           session = user.user_sessions.last
-          expect(session.browser_name).to eq('Chatwoot Mobile')
+          expect(session.browser_name).to eq('LakcheLink Mobile')
           expect(session.browser_version).to be_nil
           expect(session.platform_name).to eq('Android')
           expect(session.platform_version).to be_nil
@@ -75,7 +75,7 @@ RSpec.describe UserSessionTrackingService do
           service.create_or_update!
 
           session = user.user_sessions.last
-          expect(session.browser_name).to eq('Chatwoot Mobile')
+          expect(session.browser_name).to eq('LakcheLink Mobile')
           expect(session.browser_version).to be_nil
           expect(session.platform_name).to eq('iPhone')
           expect(session.platform_version).to be_nil
@@ -130,7 +130,7 @@ RSpec.describe UserSessionTrackingService do
           service.create_or_update!
 
           session = user.user_sessions.last
-          expect(session.browser_name).to eq('Chatwoot Mobile')
+          expect(session.browser_name).to eq('LakcheLink Mobile')
           expect(session.browser_version).to eq('4.7.0')
           expect(session.platform_name).to eq('iPhone 15 Pro')
           expect(session.platform_version).to eq('18.2')
@@ -154,7 +154,7 @@ RSpec.describe UserSessionTrackingService do
           service.create_or_update!
 
           session = user.user_sessions.last
-          expect(session.browser_name).to eq('Chatwoot Mobile')
+          expect(session.browser_name).to eq('LakcheLink Mobile')
           expect(session.platform_name).to eq('iPad Pro 11-inch')
           expect(session.device_name).to eq('iPad')
         end
@@ -176,7 +176,7 @@ RSpec.describe UserSessionTrackingService do
           service.create_or_update!
 
           session = user.user_sessions.last
-          expect(session.browser_name).to eq('Chatwoot Mobile')
+          expect(session.browser_name).to eq('LakcheLink Mobile')
           expect(session.browser_version).to eq('4.7.0')
           expect(session.platform_name).to eq('Pixel 7 Pro')
           expect(session.platform_version).to eq('14')
@@ -198,7 +198,7 @@ RSpec.describe UserSessionTrackingService do
           service.create_or_update!
 
           session = user.user_sessions.last
-          expect(session.browser_name).to eq('Chatwoot Mobile')
+          expect(session.browser_name).to eq('LakcheLink Mobile')
           expect(session.platform_name).to eq('Android')
           expect(session.platform_version).to be_nil
           expect(session.device_name).to eq('Android')

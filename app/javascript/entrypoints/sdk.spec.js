@@ -57,3 +57,23 @@ describe('$chatwoot.setUser', () => {
     });
   });
 });
+
+describe('LakcheLink names', () => {
+  afterEach(() => {
+    delete window.$chatwoot;
+    delete window.$lakchelink;
+    delete window.lakchelinkSettings;
+  });
+
+  it('runs the widget with our settings and exposes the same API', () => {
+    window.lakchelinkSettings = { position: 'left' };
+
+    window.lakchelinkSDK.run({
+      baseUrl: 'https://app.lakchelink.com',
+      websiteToken: 'website-token',
+    });
+
+    expect(window.$lakchelink).toBe(window.$chatwoot);
+    expect(window.$lakchelink.position).toBe('left');
+  });
+});
