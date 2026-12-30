@@ -43,7 +43,7 @@ module ChatwootApp
     elsif enterprise?
       %w[enterprise]
     else
-      %w[]
+      %w[lakchelink]
     end
   end
 

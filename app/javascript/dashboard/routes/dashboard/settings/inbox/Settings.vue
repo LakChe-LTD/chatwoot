@@ -289,6 +289,7 @@ export default {
         this.isATwilioChannel &&
         this.inbox.phone_number &&
         this.inbox.medium === 'sms' &&
+        window.chatwootConfig?.isEnterprise === 'true' &&
         this.isFeatureEnabledonAccount(
           this.accountId,
           FEATURE_FLAGS.CHANNEL_VOICE

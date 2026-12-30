@@ -351,6 +351,18 @@ Rails.application.routes.draw do
                 post :initiate
               end
             end
+          else
+            resources :calls, only: [:index], controller: 'lakchelink/calls'
+            resources :whatsapp_calls, only: [:show], controller: 'lakchelink/whatsapp_calls' do
+              member do
+                post :accept
+                post :reject
+                post :dismiss
+                post :terminate
+                post :upload_recording
+              end
+              post :initiate, on: :collection
+            end
           end
 
           resources :custom_attribute_definitions, only: [:index, :show, :create, :update, :destroy]
@@ -383,6 +395,12 @@ Rails.application.routes.draw do
               resources :call_announcements, only: [:update], param: :kind, controller: 'inboxes/call_announcements'
               resource :call_routing, only: [:update], controller: 'inboxes/call_routings'
               resource :whatsapp_call_hours, only: [:show, :update], controller: 'inboxes/whatsapp_call_hours'
+            else
+              post :enable_whatsapp_calling, on: :member
+              post :disable_whatsapp_calling, on: :member
+              post :set_inbound_calls, on: :member
+              post :set_call_recording, on: :member
+              post :set_whatsapp_callback_permission, on: :member
             end
 
             resource :csat_template, only: [:show, :create], controller: 'inbox_csat_templates' do

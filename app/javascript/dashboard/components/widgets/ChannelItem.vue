@@ -58,7 +58,15 @@ const isActive = computed(() => {
     return props.enabledFeatures.channel_tiktok && hasTiktokConfigured.value;
   }
 
-  if (key === 'voice' || key === 'whatsapp_call') {
+  // Phone calls need the enterprise server; WhatsApp calls do not
+  if (key === 'voice') {
+    return (
+      props.enabledFeatures.channel_voice &&
+      window.chatwootConfig?.isEnterprise === 'true'
+    );
+  }
+
+  if (key === 'whatsapp_call') {
     return props.enabledFeatures.channel_voice;
   }
 

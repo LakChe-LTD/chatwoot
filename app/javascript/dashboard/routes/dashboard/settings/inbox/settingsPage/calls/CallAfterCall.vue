@@ -12,6 +12,10 @@ const props = defineProps({
     type: Number,
     default: null,
   },
+  recordingOnly: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const callCooldownSeconds = defineModel('callCooldownSeconds', {
@@ -39,7 +43,7 @@ watch(recordingEnabled, recording => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <div class="flex flex-col gap-1.5">
+    <div v-if="!recordingOnly" class="flex flex-col gap-1.5">
       <label
         class="flex items-center gap-2 mb-0 text-body-main text-n-slate-12"
       >
@@ -63,6 +67,7 @@ watch(recordingEnabled, recording => {
         :help="label('RECORD_HELP')"
       />
       <CallSettingsOption
+        v-if="!recordingOnly"
         :model-value="recordingEnabled && transcriptionEnabled"
         :disabled="!recordingEnabled"
         :label="label('TRANSCRIBE')"

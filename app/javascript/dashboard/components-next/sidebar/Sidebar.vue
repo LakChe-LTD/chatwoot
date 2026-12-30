@@ -53,11 +53,6 @@ const { isTrialing, isTrialWithoutCard } = useTrialStatus();
 const { isEnterprise } = useConfig();
 const store = useStore();
 
-// Calls run on the enterprise-only API (cloud runs enterprise); hide the entry
-// on community so it doesn't lead to a dashboard/CTA the backend can't serve.
-const isCallsAvailable = computed(
-  () => isOnChatwootCloud.value || isEnterprise
-);
 const searchShortcut = useKbd([`$mod`, 'k']);
 const commandBar = useCommandBar();
 const { t } = useI18n();
@@ -78,6 +73,16 @@ const { width: windowWidth } = useWindowSize();
 const isMobile = computed(() => windowWidth.value < 768);
 
 const accountId = useMapGetter('getCurrentAccountId');
+// Without the enterprise server, calls are only listed for accounts that have them turned on.
+const isCallsAvailable = computed(
+  () =>
+    isOnChatwootCloud.value ||
+    isEnterprise ||
+    store.getters['accounts/isFeatureEnabledonAccount'](
+      accountId.value,
+      FEATURE_FLAGS.CHANNEL_VOICE
+    )
+);
 const currentUserId = useMapGetter('getCurrentUserID');
 const isFeatureEnabledonAccount = useMapGetter(
   'accounts/isFeatureEnabledonAccount'

@@ -123,6 +123,8 @@ const toggleCalling = async value => {
   }
 };
 
+// Ring order, call hours and wrap-up time are only sent by servers that support them
+const hasRouting = computed(() => !!props.inbox.ring_strategy);
 const callHoursMatch = ref(null);
 const isCheckingCallHours = ref(false);
 const isApplyingCallHours = ref(false);
@@ -135,7 +137,7 @@ const callHoursApplied = computed(
 
 const checkCallHours = async () => {
   callHoursMatch.value = null;
-  if (!callingEnabled.value) return;
+  if (!callingEnabled.value || !hasRouting.value) return;
   isCheckingCallHours.value = true;
   try {
     const { data } = await InboxesAPI.getWhatsappCallHours(props.inbox.id);
@@ -211,6 +213,7 @@ const applyInboxHours = async () => {
         :class="{ 'pointer-events-none opacity-60': isSaving }"
       >
         <CallSettingsSection
+          v-if="hasRouting"
           :title="label('INCOMING.TITLE')"
           :description="label('INCOMING.WHATSAPP_DESCRIPTION')"
         >
@@ -257,6 +260,7 @@ const applyInboxHours = async () => {
         </CallSettingsSection>
 
         <CallSettingsSection
+          v-if="hasRouting"
           :title="label('OUT_OF_HOURS.TITLE')"
           :description="label('OUT_OF_HOURS.DESCRIPTION')"
         >
@@ -323,6 +327,7 @@ const applyInboxHours = async () => {
             v-model:call-cooldown-seconds="form.callCooldownSeconds"
             v-model:recording-enabled="form.recordingEnabled"
             v-model:transcription-enabled="form.transcriptionEnabled"
+            :recording-only="!hasRouting"
             :saved-cooldown-seconds="inbox.call_cooldown_seconds"
           />
         </CallSettingsSection>
