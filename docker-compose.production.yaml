@@ -60,9 +60,10 @@ services:
     ports:
       - '127.0.0.1:6379:6379'
 
+  # Off by default: start with `--profile admin` and reach it through an SSH tunnel.
   adminer:
     image: adminer:4
-    restart: always
+    profiles: ['admin']
     depends_on:
       - postgres
     environment:
