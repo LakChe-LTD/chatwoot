@@ -35,7 +35,7 @@ class AccountBuilder
   def validate_email
     Account::SignUpEmailValidationService.new(
       @email,
-      skip_domain_validation: !!@skip_email_domain_validation
+      skip_domain_validation: @skip_email_domain_validation || false
     ).perform
   end
 

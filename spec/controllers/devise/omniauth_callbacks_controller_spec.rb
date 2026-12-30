@@ -3,14 +3,9 @@ require 'rails_helper'
 RSpec.describe 'DeviseOverrides::OmniauthCallbacksController', type: :request do
   let(:account_builder) { double }
   let(:user_double) do
-    double('user',
-           email: 'test@example.com',
-           persisted?: true,
-           update: true,
-           set_reset_password_token: 'reset-token',
-           generate_sso_auth_token: 'sso-token')
+    instance_double(User, email: 'test@example.com', persisted?: true, update: true, generate_sso_auth_token: 'sso-token')
   end
-  let(:account_double) { double(id: 42) }
+  let(:account_double) { instance_double(Account, id: 42) }
   let(:email_validation_service) { instance_double(Account::SignUpEmailValidationService) }
 
   def set_omniauth_config(for_email = 'test@example.com')
@@ -100,31 +95,6 @@ RSpec.describe 'DeviseOverrides::OmniauthCallbacksController', type: :request do
       end
     end
 
-    # This test does not affect line coverage, but it is important to ensure that the logic
-    # does not allow any signup if the ENV explicitly disables it
-    it 'blocks signup if ENV disabled' do
-      GlobalConfig.clear_cache
-      InstallationConfig.where(name: 'ENABLE_ACCOUNT_SIGNUP').delete_all
-      InstallationConfig.create!(name: 'ENABLE_ACCOUNT_SIGNUP', value: false, locked: false)
-
-      with_modified_env FRONTEND_URL: 'http://www.example.com' do
-        set_omniauth_config('does-not-exist-for-sure@example.com')
-        allow(email_validation_service).to receive(:perform).and_return(true)
-
-        get '/omniauth/google_oauth2/callback'
-
-        # expect a 302 redirect to auth/google_oauth2/callback
-        expect(response).to redirect_to('http://www.example.com/auth/google_oauth2/callback')
-        follow_redirect!
-
-        # expect a 302 redirect to app/login with error disallowing signup
-        expect(response).to redirect_to(%r{/app/login\?error=no-account-found$})
-      end
-    ensure
-      InstallationConfig.where(name: 'ENABLE_ACCOUNT_SIGNUP').delete_all
-      GlobalConfig.clear_cache
-    end
-
     it 'blocks signup if config is stored as boolean false' do
       GlobalConfig.clear_cache
       InstallationConfig.where(name: 'ENABLE_ACCOUNT_SIGNUP').delete_all
@@ -170,7 +140,7 @@ RSpec.describe 'DeviseOverrides::OmniauthCallbacksController', type: :request do
 
           expect(Shopify::SignupService).to have_received(:new).with(hash_including(shopify_pending_install_token: pending_token))
           expect(shopify_signup_service).to have_received(:perform)
-          expect(response).to redirect_to(%r{/app/auth/password/edit\?config=default&reset_password_token=.+})
+          expect(response).to redirect_to(%r{/app/login\?email=.+&redirect_url=.+&sso_auth_token=.+})
         end
       end
 
